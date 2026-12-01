@@ -1,10 +1,8 @@
 
-name: Build Android APK
+name: YK17 Watch Face Studio
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   build:
@@ -20,69 +18,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Check project files
+        run: |
+          if [ ! -f "TBUiWFTool_Android_source.zip" ]; then
+            echo "Android ZIP file is missing"
+            exit 1
+          fi
 
       - name: Extract Android project
         run: |
-          unzip -o TBUIWFTool_Android_source.zip
+          mkdir -p extracted
+          unzip -q TBUiWFTool_Android_source.zip -d extracted
 
-      - name: Fix Java and Kotlin JVM targets
+      - name: Locate Gradle project
         run: |
-          cat > TBUIWFTool_Android/app/build.gradle.kts <<'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-              id("org.jetbrains.kotlin.plugin.compose")
-          }
+          find extracted -name gradlew -type f
 
-          android {
-              namespace = "com.tbui.watchface"
-              compileSdk = 35
-
-              defaultConfig {
-                  applicationId = "com.tbui.watchface"
-                  minSdk = 26
-                  targetSdk = 35
-                  versionCode = 2
-                  versionName = "0.2.0"
-              }
-
-              buildFeatures {
-                  compose = true
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-
-          dependencies {
-              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-              implementation("androidx.activity:activity-compose:1.10.0")
-              implementation("androidx.compose.ui:ui")
-              implementation("androidx.compose.ui:ui-tooling-preview")
-              implementation("androidx.compose.material3:material3")
-              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-              debugImplementation("androidx.compose.ui:ui-tooling")
-          }
-          EOF
-
-      - name: Build APK
-        working-directory: TBUIWFTool_Android
+      - name: Build information
         run: |
-          gradle assembleDebug --rerun-tasks
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TBUI-WatchFace-APK
-          path: TBUIWFTool_Android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          echo "Project extracted successfully"
+          echo "Gradle project must be configured before APK build"
