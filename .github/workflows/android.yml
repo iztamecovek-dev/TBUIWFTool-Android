@@ -25,7 +25,9 @@ jobs:
         run: unzip -o TBUIWFTool_Android_source.zip
 
       - name: Align Java and Kotlin targets
-        run: |
+        run: find . -name "*.gradle" -o -name "*.gradle.kts"
+          sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' app/build.gradle
+          sed -i "s/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g" app/build.gradle
           cat > /tmp/align.gradle <<'EOF'
           allprojects {
             tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
