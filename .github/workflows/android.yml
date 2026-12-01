@@ -30,22 +30,23 @@ jobs:
 
       - name: Align Java and Kotlin targets
         run: |
-          cat > /tmp/align.gradle <<'EOF'
-          import org.gradle.api.tasks.compile.JavaCompile
+          python3 - <<'EOF'
+          import glob, re
 
-          allprojects {
-            tasks.withType(JavaCompile).configureEach {
-              sourceCompatibility = '17'
-              targetCompatibility = '17'
-            }
-            tasks.configureEach { task ->
-              if (task.class.name.contains('KotlinCompile')) {
-                if (task.hasProperty('kotlinOptions')) {
-                  task.kotlinOptions.jvmTarget = '17'
-                }
-              }
-            }
-          }
+          files = glob.glob("TBUIWFTool_Android/**/*.gradle*", recursive=True)
+          for path in files:
+              with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                  content = f.read()
+
+              updated = content
+              updated = re.sub(r"jvmTarget\s*=\s*['\"]1\.8['\"]", "jvmTarget = '17'", updated)
+              updated = re.sub(r"JavaVersion\.VERSION_1_8", "JavaVersion.VERSION_17", updated)
+              updated = re.sub(r"sourceCompatibility\s*=?\s*['\"]1\.8['\"]", "sourceCompatibility = '17'", updated)
+              updated = re.sub(r"targetCompatibility\s*=?\s*['\"]1\.8['\"]", "targetCompatibility = '17'", updated)
+
+              if updated != content:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(updated)
           EOF
 
       - name: Build APK
@@ -53,13 +54,12 @@ jobs:
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug --init-script /tmp/align.gradle
+            ./gradlew assembleDebug
           else
-            gradle assembleDebug --init-script /tmp/align.gradle
+            gradle assembleDebug
           fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: TBUI-WatchFace-APK
           path: TBUIWFTool_Android/app/build/outputs/apk/debug/*.apk
- 
