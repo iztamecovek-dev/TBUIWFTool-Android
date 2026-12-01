@@ -27,76 +27,58 @@ jobs:
 
       - name: Extract Android project
         run: |
-          if [ ! -f TBUIWFTool_Android_source.zip ]; then
-            echo "ERROR: Android source ZIP not found!"
-            exit 1
-          fi
-
           unzip -o TBUIWFTool_Android_source.zip
 
-          if [ ! -d "TBUIWFTool_Android" ]; then
-            mkdir -p TBUIWFTool_Android
-            unzip -o TBUIWFTool_Android_source.zip -d TBUIWFTool_Android
-          fi
-
-      - name: Align Java and Kotlin targets
+      - name: Fix Java and Kotlin JVM targets
         run: |
-          python3 - <<'PY'
-          import glob
-          import re
+          cat > TBUIWFTool_Android/app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
 
-          files = (
-              glob.glob("TBUIWFTool_Android/**/*.gradle", recursive=True)
-              + glob.glob("TBUIWFTool_Android/**/*.gradle.kts", recursive=True)
-          )
+          android {
+              namespace = "com.tbui.watchface"
+              compileSdk = 35
 
-          for path in files:
-              with open(path, "r", encoding="utf-8") as f:
-                  text = f.read()
+              defaultConfig {
+                  applicationId = "com.tbui.watchface"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 2
+                  versionName = "0.2.0"
+              }
 
-              original = text
+              buildFeatures {
+                  compose = true
+              }
 
-              # Java 8 -> Java 17
-              text = text.replace(
-                  "VERSION_1_8",
-                  "VERSION_17"
-              )
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
 
-              # Kotlin JVM 1.8 -> 17
-              text = text.replace(
-                  "JVM_1_8",
-                  "JVM_17"
-              )
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
 
-              text = re.sub(
-                  r'(jvmTarget\s*=?\s*["\'])1\.8(["\'])',
-                  r'\g<1>17\2',
-                  text
-              )
-
-              text = re.sub(
-                  r'(jvmTarget\s*=?\s*["\'])8(["\'])',
-                  r'\g<1>17\2',
-                  text
-              )
-
-              if text != original:
-                  with open(path, "w", encoding="utf-8") as f:
-                      f.write(text)
-
-                  print("Updated:", path)
-
-          PY
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.10.0")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-tooling-preview")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+              debugImplementation("androidx.compose.ui:ui-tooling")
+          }
+          EOF
 
       - name: Build APK
         working-directory: TBUIWFTool_Android
         run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug --rerun-tasks
-          else
-            gradle assembleDebug --rerun-tasks
-          fi
+          gradle assembleDebug --rerun-tasks
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
