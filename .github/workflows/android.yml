@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -22,26 +21,38 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract Android project
-        run: unzip -o TBUIWFTool_Android_source.zip
+        run: |
+          unzip -o TBUIWFTool_Android_source.zip
+          if [ ! -d "TBUIWFTool_Android" ]; then
+            mkdir -p TBUIWFTool_Android
+            unzip -o TBUIWFTool_Android_source.zip -d TBUIWFTool_Android
+          fi
 
       - name: Align Java and Kotlin targets
-        run: find . -name "*.gradle" -o -name "*.gradle.kts"
-          sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' app/build.gradle
-          sed -i "s/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g" app/build.gradle
+        run: |
           cat > /tmp/align.gradle <<'EOF'
           allprojects {
             tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
               sourceCompatibility = '17'
               targetCompatibility = '17'
             }
+            tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              kotlinOptions.jvmTarget = '17'
+            }
           }
           EOF
 
       - name: Build APK
         working-directory: TBUIWFTool_Android
-        run: gradle assembleDebug --init-script /tmp/align.gradle
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --init-script /tmp/align.gradle
+          else
+            gradle assembleDebug --init-script /tmp/align.gradle
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: TBUI-WatchFace-APK
-          path: TBUIWFTool_Android/app/build/outputs/apk/debug/app-debug.apk
+          path: TBUIWFTool_Android/app/build/outputs/apk/debug/*.apk
