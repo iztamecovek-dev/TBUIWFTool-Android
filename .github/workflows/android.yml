@@ -28,7 +28,7 @@ jobs:
             unzip -o TBUIWFTool_Android_source.zip -d TBUIWFTool_Android
           fi
 
-          - name: Align Java and Kotlin targets
+              - name: Align Java and Kotlin targets
         run: |
           cat > /tmp/align.gradle <<'EOF'
           import org.gradle.api.tasks.compile.JavaCompile
@@ -51,19 +51,4 @@ jobs:
             }
           }
           EOF
-
-
-      - name: Build APK
-        working-directory: TBUIWFTool_Android
-        run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug --init-script /tmp/align.gradle
-          else
-            gradle assembleDebug --init-script /tmp/align.gradle
-          fi
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TBUI-WatchFace-APK
-          path: TBUIWFTool_Android/app/build/outputs/apk/debug/*.apk
+  
