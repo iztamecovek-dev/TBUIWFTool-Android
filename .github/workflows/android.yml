@@ -33,20 +33,20 @@ jobs:
           python3 - <<'EOF'
           import glob, re
 
-          files = glob.glob("TBUIWFTool_Android/**/*.gradle*", recursive=True)
-          for path in files:
-              with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                  content = f.read()
+          for path in glob.glob("TBUIWFTool_Android/**/*", recursive=True):
+              if path.endswith((".gradle", ".gradle.kts", ".properties")):
+                  try:
+                      with open(path, "r", encoding="utf-8") as f:
+                          text = f.read()
+                  except Exception:
+                      continue
 
-              updated = content
-              updated = re.sub(r"jvmTarget\s*=\s*['\"]1\.8['\"]", "jvmTarget = '17'", updated)
-              updated = re.sub(r"JavaVersion\.VERSION_1_8", "JavaVersion.VERSION_17", updated)
-              updated = re.sub(r"sourceCompatibility\s*=?\s*['\"]1\.8['\"]", "sourceCompatibility = '17'", updated)
-              updated = re.sub(r"targetCompatibility\s*=?\s*['\"]1\.8['\"]", "targetCompatibility = '17'", updated)
+                  updated = re.sub(r"\b1\.8\b", "17", text)
+                  updated = updated.replace("VERSION_1_8", "VERSION_17")
 
-              if updated != content:
-                  with open(path, "w", encoding="utf-8") as f:
-                      f.write(updated)
+                  if updated != text:
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(updated)
           EOF
 
       - name: Build APK
@@ -54,9 +54,9 @@ jobs:
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug --rerun-tasks
           else
-            gradle assembleDebug
+            gradle assembleDebug --rerun-tasks
           fi
 
       - uses: actions/upload-artifact@v4
