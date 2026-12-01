@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -8,21 +9,31 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Extract Android project
         run: |
+          if [ ! -f TBUIWFTool_Android_source.zip ]; then
+            echo "ERROR: Android source ZIP not found!"
+            exit 1
+          fi
+
           unzip -o TBUIWFTool_Android_source.zip
+
           if [ ! -d "TBUIWFTool_Android" ]; then
             mkdir -p TBUIWFTool_Android
             unzip -o TBUIWFTool_Android_source.zip -d TBUIWFTool_Android
@@ -30,36 +41,66 @@ jobs:
 
       - name: Align Java and Kotlin targets
         run: |
-          python3 - <<'EOF'
-          import glob, re
+          python3 - <<'PY'
+          import glob
+          import re
 
-          for path in glob.glob("TBUIWFTool_Android/**/*", recursive=True):
-              if path.endswith((".gradle", ".gradle.kts", ".properties")):
-                  try:
-                      with open(path, "r", encoding="utf-8") as f:
-                          text = f.read()
-                  except Exception:
-                      continue
+          files = (
+              glob.glob("TBUIWFTool_Android/**/*.gradle", recursive=True)
+              + glob.glob("TBUIWFTool_Android/**/*.gradle.kts", recursive=True)
+          )
 
-                  updated = re.sub(r"\b1\.8\b", "17", text)
-                  updated = updated.replace("VERSION_1_8", "VERSION_17")
+          for path in files:
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
 
-                  if updated != text:
-                      with open(path, "w", encoding="utf-8") as f:
-                          f.write(updated)
-          EOF
+              original = text
+
+              # Java 8 -> Java 17
+              text = text.replace(
+                  "VERSION_1_8",
+                  "VERSION_17"
+              )
+
+              # Kotlin JVM 1.8 -> 17
+              text = text.replace(
+                  "JVM_1_8",
+                  "JVM_17"
+              )
+
+              text = re.sub(
+                  r'(jvmTarget\s*=?\s*["\'])1\.8(["\'])',
+                  r'\g<1>17\2',
+                  text
+              )
+
+              text = re.sub(
+                  r'(jvmTarget\s*=?\s*["\'])8(["\'])',
+                  r'\g<1>17\2',
+                  text
+              )
+
+              if text != original:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(text)
+
+                  print("Updated:", path)
+
+          PY
 
       - name: Build APK
         working-directory: TBUIWFTool_Android
         run: |
           if [ -f "./gradlew" ]; then
-            chmod +x gradlew
+            chmod +x ./gradlew
             ./gradlew assembleDebug --rerun-tasks
           else
             gradle assembleDebug --rerun-tasks
           fi
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: TBUI-WatchFace-APK
           path: TBUIWFTool_Android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
