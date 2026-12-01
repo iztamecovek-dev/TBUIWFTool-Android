@@ -24,9 +24,20 @@ jobs:
       - name: Extract Android project
         run: unzip -o TBUIWFTool_Android_source.zip
 
+      - name: Align Java and Kotlin targets
+        run: |
+          cat > /tmp/align.gradle <<'EOF'
+          allprojects {
+            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+              sourceCompatibility = '17'
+              targetCompatibility = '17'
+            }
+          }
+          EOF
+
       - name: Build APK
         working-directory: TBUIWFTool_Android
-        run: gradle assembleDebug
+        run: gradle assembleDebug --init-script /tmp/align.gradle
 
       - uses: actions/upload-artifact@v4
         with:
